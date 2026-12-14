@@ -4,6 +4,7 @@
 out
 gen
 _antwan
+error.log
 vendor
 **/.DS_Store
 
