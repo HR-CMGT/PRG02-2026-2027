@@ -119,34 +119,46 @@ Bekijk daarom de instellingen van Herd:
 Om ervoor te zorgen dat de URL's in de browser altijd eindigen met een `/` moet je de volgende stappen doorlopen in Herd:
 
 1. Klik met de rechtermuisknop op het Herd-icoon in de system tray (Windows) of menu bar (Mac).
-2. Druk ALT in op het toetsenboard
-3. Kies voor **Configuration files**.
-4. Dit opent `.config/herd`.
-    - **Mac**: dit opent de map `php`; ga nu één map omhoog.
-5. Ga naar `config/nginx` en open `herd.conf` in een teksteditor.
-6. Voeg boven het onderdeel `location` de volgende regel toe:
-   ```apacheconf
-   rewrite ^([^.]*[^/])$ $1/ permanent;
-   ```
-7. Nu ziet je configuratie er als volgt uit:
-   ```apacheconf
-   server {
-       listen 127.0.0.1:80 default_server;
-       #listen VALET_LOOPBACK:80; # valet loopback
-       root /;
-       charset utf-8;
-       client_max_body_size 128M;
+2. Druk ALT in op het toetsenboard en kies voor **Configuration files**.
+3. Zorg dat je de volgende map open hebt staan `Herd/config/valet`
+4. Hier maak je een nieuwe map `Drivers`
+5. Maak een nieuw bestand `TrailingSlashValetDriver.php`
+6. Zet daarin de volgende code
+    ```php
+    <?php
 
-       rewrite ^([^.]*[^/])$ $1/ permanent;
-
-       location ~* /41c270e4-5535-4daa-b23e-c269744c2f45/([A-Z]+:)(.*) {
-           internal;
-           alias $1;
-           try_files $2 $2/;
-       }
-   ```
-8. Sla het bestand op en sluit het.
-9. Klik opnieuw met de rechtermuisknop op het Herd-icoon in de system tray (Windows) of menu bar (Mac) en kies voor
+    namespace Valet\Drivers\Custom;
+        
+    use Valet\Drivers\BasicValetDriver;
+        
+    class TrailingSlashValetDriver extends BasicValetDriver
+    {
+        public function serves(string $sitePath, string $siteName, string $uri): bool
+        {
+            $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    
+            if (! in_array($method, ['GET', 'HEAD'], true) || substr($uri, -1) === '/') {
+                return false;
+            }
+    
+            $dir = $sitePath . $uri;
+    
+            // Alleen doorsturen als het een echte map met een indexbestand is
+            if (is_file($dir . '/index.php') || is_file($dir . '/index.html')) {
+                $parts = explode('?', $_SERVER['REQUEST_URI'], 2);
+                $query = isset($parts[1]) ? '?' . $parts[1] : '';
+    
+                header('Location: ' . $parts[0] . '/' . $query, true, 302);
+                exit;
+            }
+    
+            // Altijd false: Herd kiest daarna zelf de normale driver
+            return false;
+        }
+    }
+    ```
+7. Sla het bestand op en sluit het.
+8. Klik opnieuw met de rechtermuisknop op het Herd-icoon in de system tray (Windows) of menu bar (Mac) en kies voor
    **Restart**.
 
 #### Directory listing aanzetten
